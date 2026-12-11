@@ -1757,6 +1757,24 @@ private:
             case '"': ParseString<parseFlags>(is, handler); break;
             case '{': ParseObject<parseFlags>(is, handler); break;
             case '[': ParseArray <parseFlags>(is, handler); break;
+            case 'N':
+                // A bare NaN token records a missing reading. In the default
+                // reading it becomes null (never the literal text, never a
+                // number so it is skipped by summing). Infinity/-Infinity are
+                // faulty readings and stay rejected. With kParseNanAndInfFlag
+                // the token keeps its double semantics via ParseNumber.
+                if ((parseFlags & kParseNanAndInfFlag) == 0) {
+                    size_t startOffset = is.Tell();
+                    is.Take();  // 'N'
+                    if (RAPIDJSON_LIKELY(Consume(is, 'a') && Consume(is, 'N'))) {
+                        if (RAPIDJSON_UNLIKELY(!handler.Null()))
+                            RAPIDJSON_PARSE_ERROR(kParseErrorTermination, is.Tell());
+                        break;
+                    }
+                    RAPIDJSON_PARSE_ERROR(kParseErrorValueInvalid, startOffset);
+                }
+                ParseNumber<parseFlags>(is, handler);
+                break;
             default :
                       ParseNumber<parseFlags>(is, handler);
                       break;
